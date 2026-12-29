@@ -1,0 +1,38 @@
+# GitLab CI. This file works only at the top of a repository.
+# Nightly builds: create a schedule on the web site, Build -> Pipeline schedules.
+
+workflow:
+  rules: # run once per change: for merge requests, or for branches without one
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_COMMIT_TAG
+
+default:
+  image: fedora:latest
+  before_script:
+    - ci/install-deps.sh
+
+# Different Linux distributions and compilers.
+linux:
+  image: $IMAGE
+  parallel:
+    matrix:
+      - IMAGE: ["fedora:latest", "almalinux:9"]
+        CXX: [g++, clang++]
+  script:
+    - ci/build.sh default
+
+# Strict warnings, sanitizers, clang-tidy: see ci/build.sh.
+checks:
+  parallel:
+    matrix:
+      - VARIANT: [strict, sanitize, tidy]
+  script:
+    - ci/build.sh $VARIANT
+
+# Formatting, Valgrind, documentation.
+quality:
+  script:
+    - ci/quality.sh

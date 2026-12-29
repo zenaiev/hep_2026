@@ -1,0 +1,59 @@
+# GitHub Actions. This file works only in .github/workflows at the top of a repository.
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 3 * * *" # every night at 03:00 UTC, even without changes
+
+permissions:
+  contents: read
+
+jobs:
+  # Different Linux distributions and compilers.
+  linux:
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["fedora:latest", "almalinux:9"]
+        cxx: [g++, clang++]
+    env:
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: ci/install-deps.sh
+      - run: ci/build.sh default
+
+  macos:
+    runs-on: macos-latest
+    env:
+      FC: gfortran
+    steps:
+      - uses: actions/checkout@v7
+      - run: ci/install-deps.sh
+      - run: ci/build.sh default
+
+  # Strict warnings, sanitizers, clang-tidy: see ci/build.sh.
+  checks:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [strict, sanitize, tidy]
+    steps:
+      - uses: actions/checkout@v7
+      - run: ci/install-deps.sh
+      - run: ci/build.sh ${{ matrix.variant }}
+
+  # Formatting, Valgrind, documentation.
+  quality:
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: ci/install-deps.sh
+      - run: ci/quality.sh
